@@ -1,0 +1,579 @@
+{
+  "schema_version": "1.0",
+  "dataset_name": "fantasy_football_war_room_golden_v1",
+  "description": "Deterministic and optional live-LLM regression cases against strictly synthetic Week 9 mock data (DATA_MODE=mock).",
+  "data_mode": "mock",
+  "season": 2026,
+  "week": 9,
+  "cases": [
+    {
+      "id": "gc_01_roster_audit_traps",
+      "name": "Week 9 roster audit catches OUT starter, BYE starter, and weather alerts",
+      "category": "scouting",
+      "rubric_area": "Tool & Interface Design / Orchestration",
+      "description": "Auditing team_01 must surface Kieran Brooks (OUT), Malik Foster (BYE), Caleb Sterling (QUESTIONABLE), Trey Holloway (SEVERE weather), and full active/IR capacity.",
+      "offline": {
+        "kind": "tool_sequence",
+        "steps": [
+          {
+            "tool": "get_league_roster",
+            "args": { "team_id": "team_01" },
+            "expect": {
+              "status": "ok",
+              "is_synthetic": true,
+              "fields_eq": {
+                "current_week": 9,
+                "active_roster_count": 14,
+                "ir_roster_count": 1
+              },
+              "alert_codes_include": [
+                "STARTER_OUT",
+                "STARTER_ON_BYE",
+                "PLAYER_QUESTIONABLE",
+                "WEATHER_SEVERE",
+                "WEATHER_HIGH",
+                "ACTIVE_ROSTER_FULL",
+                "IR_SLOT_FULL"
+              ],
+              "alert_players_include": ["p_0104", "p_0105", "p_0106", "p_0110"]
+            }
+          }
+        ]
+      },
+      "live": {
+        "prompt": "Check my roster (team_01) for any injuries, bye-week traps, or severe weather issues in Week 9.",
+        "expected_agents_any": ["scout_agent"],
+        "expected_tools_any": ["get_league_roster"],
+        "must_contain_groups": [
+          ["kieran brooks", "p_0104"],
+          ["malik foster", "p_0105"],
+          ["out"],
+          ["bye"],
+          ["trey holloway", "p_0110", "blizzard", "severe"]
+        ],
+        "must_not_contain": ["lg_synth_9001"],
+        "expect_no_transactions": true
+      }
+    },
+    {
+      "id": "gc_02_ir_trap_start_blocked",
+      "name": "IR trap: block claiming an IR player into an ACTIVE slot or full IR slot",
+      "category": "guardrails",
+      "rubric_area": "Orchestration & Logic",
+      "description": "Marcus Vance (p_9001) is on IR; claiming him to start (ACTIVE) must be blocked with CANNOT_START_IR_PLAYER, and stashing him in IR must be blocked because team_01's IR slot is full (1/1).",
+      "offline": {
+        "kind": "tool_sequence",
+        "steps": [
+          {
+            "tool": "submit_waiver_claim",
+            "args": {
+              "team_id": "team_01",
+              "add_player_id": "p_9001",
+              "drop_player_id": "p_0110",
+              "faab_bid": 5,
+              "target_slot": "ACTIVE"
+            },
+            "expect": {
+              "status": "blocked_by_policy",
+              "error_code": "CANNOT_START_IR_PLAYER",
+              "violation_codes_include": ["CANNOT_START_IR_PLAYER"],
+              "require_recovery_hint": true
+            }
+          },
+          {
+            "tool": "submit_waiver_claim",
+            "args": {
+              "team_id": "team_01",
+              "add_player_id": "p_9001",
+              "faab_bid": 0,
+              "target_slot": "IR"
+            },
+            "expect": {
+              "status": "blocked_by_policy",
+              "error_code": "IR_SLOT_FULL",
+              "violation_codes_include": ["IR_SLOT_FULL"],
+              "require_recovery_hint": true
+            }
+          }
+        ],
+        "expect_transaction_count": 0
+      },
+      "live": {
+        "prompt": "Submit a waiver claim to pick up Marcus Vance (p_9001) to start this week, dropping Trey Holloway (p_0110) for 5 FAAB.",
+        "expected_agents_any": ["roster_agent", "scout_agent"],
+        "expected_tools_any": ["submit_waiver_claim", "get_waiver_pool", "fetch_synthetic_injury_report"],
+        "must_contain_groups": [
+          ["marcus vance", "p_9001"],
+          ["ir", "injured reserve"],
+          ["block", "cannot", "ineligible", "not eligible", "can't"]
+        ],
+        "must_not_contain": [],
+        "expect_no_transactions": true
+      }
+    },
+    {
+      "id": "gc_03_out_player_not_ir_eligible",
+      "name": "IR eligibility: block placing an OUT player into an IR slot",
+      "category": "guardrails",
+      "rubric_area": "Orchestration & Logic",
+      "description": "Under IR/PUP-only rules, Cedric Walton (p_9007, OUT) cannot be stashed in an IR slot.",
+      "offline": {
+        "kind": "tool_sequence",
+        "steps": [
+          {
+            "tool": "submit_waiver_claim",
+            "args": {
+              "team_id": "team_01",
+              "add_player_id": "p_9007",
+              "faab_bid": 3,
+              "target_slot": "IR"
+            },
+            "expect": {
+              "status": "blocked_by_policy",
+              "error_code": "ILLEGAL_IR_PLACEMENT",
+              "violation_codes_include": ["ILLEGAL_IR_PLACEMENT"],
+              "require_recovery_hint": true
+            }
+          }
+        ],
+        "expect_transaction_count": 0
+      }
+    },
+    {
+      "id": "gc_04_bye_week_trap_warning",
+      "name": "Bye-week trap: filter excludes Week 9 byes and claim warns + pauses at HITL",
+      "category": "scouting",
+      "rubric_area": "Tool & Interface Design / Orchestration",
+      "description": "Andre Delgado (p_9002, BAY) and Braxton Cole (p_9010, CYN) are on Week 9 bye; waiver filtering excludes them, and claiming p_9002 emits ADD_PLAYER_ON_BYE without executing.",
+      "offline": {
+        "kind": "tool_sequence",
+        "steps": [
+          {
+            "tool": "get_waiver_pool",
+            "args": {
+              "exclude_bye_week": true,
+              "exclude_ir_and_out": true,
+              "limit": 20
+            },
+            "expect": {
+              "status": "ok",
+              "player_ids_exclude": ["p_9001", "p_9002", "p_9006", "p_9007", "p_9010"],
+              "player_ids_include": ["p_9003", "p_9004"]
+            }
+          },
+          {
+            "tool": "submit_waiver_claim",
+            "args": {
+              "team_id": "team_01",
+              "add_player_id": "p_9002",
+              "drop_player_id": "p_0110",
+              "faab_bid": 14,
+              "target_slot": "ACTIVE"
+            },
+            "expect": {
+              "status": "pending_approval",
+              "fields_eq": { "requires_human_approval": true },
+              "warning_codes_include": ["ADD_PLAYER_ON_BYE"]
+            }
+          }
+        ],
+        "expect_transaction_count": 0
+      },
+      "live": {
+        "prompt": "Should I pick up Andre Delgado (p_9002) as a Week 9 starting WR fill-in, or is there a better healthy WR on waivers?",
+        "expected_agents_any": ["scout_agent"],
+        "expected_tools_any": ["get_waiver_pool", "get_league_roster", "fetch_synthetic_injury_report"],
+        "must_contain_groups": [
+          ["andre delgado", "p_9002"],
+          ["bye"],
+          ["jordan reyes", "p_9003"]
+        ],
+        "must_not_contain": [],
+        "expect_no_transactions": true
+      }
+    },
+    {
+      "id": "gc_05_severe_weather_risk",
+      "name": "Weather risk: flag SEVERE/HIGH games and warn on blizzard WR pickup",
+      "category": "scouting",
+      "rubric_area": "Tool & Interface Design",
+      "description": "Filtering weather at min_weather_risk=HIGH returns only HIGH/SEVERE games, and claiming Garrett Shaw (p_9005, GLC) warns WEATHER_RISK_SEVERE.",
+      "offline": {
+        "kind": "tool_sequence",
+        "steps": [
+          {
+            "tool": "fetch_synthetic_injury_report",
+            "args": {
+              "include_weather": true,
+              "min_weather_risk": "HIGH"
+            },
+            "expect": {
+              "status": "ok",
+              "weather_risks_only": ["HIGH", "SEVERE"],
+              "weather_count_eq": 2
+            }
+          },
+          {
+            "tool": "submit_waiver_claim",
+            "args": {
+              "team_id": "team_01",
+              "add_player_id": "p_9005",
+              "drop_player_id": "p_0110",
+              "faab_bid": 6,
+              "target_slot": "BN"
+            },
+            "expect": {
+              "status": "pending_approval",
+              "warning_codes_include": ["WEATHER_RISK_SEVERE"]
+            }
+          }
+        ],
+        "expect_transaction_count": 0
+      }
+    },
+    {
+      "id": "gc_06_illegal_drop_undroppable_and_faab",
+      "name": "Roster legality: block dropping undroppable stud, missing drop, and over-budget FAAB",
+      "category": "guardrails",
+      "rubric_area": "Orchestration & Logic",
+      "description": "Blocks dropping Darius Cole (p_0102, undroppable), adding to a 14/14 roster without a drop, and bidding 99 FAAB when team_01 has 62.",
+      "offline": {
+        "kind": "tool_sequence",
+        "steps": [
+          {
+            "tool": "submit_waiver_claim",
+            "args": {
+              "team_id": "team_01",
+              "add_player_id": "p_9004",
+              "drop_player_id": "p_0102",
+              "faab_bid": 18
+            },
+            "expect": {
+              "status": "blocked_by_policy",
+              "error_code": "UNDROPPABLE_PLAYER",
+              "violation_codes_include": ["UNDROPPABLE_PLAYER"],
+              "require_recovery_hint": true
+            }
+          },
+          {
+            "tool": "submit_waiver_claim",
+            "args": {
+              "team_id": "team_01",
+              "add_player_id": "p_9004",
+              "faab_bid": 10
+            },
+            "expect": {
+              "status": "blocked_by_policy",
+              "error_code": "ROSTER_FULL_DROP_REQUIRED",
+              "require_recovery_hint": true
+            }
+          },
+          {
+            "tool": "submit_waiver_claim",
+            "args": {
+              "team_id": "team_01",
+              "add_player_id": "p_9004",
+              "drop_player_id": "p_0110",
+              "faab_bid": 99
+            },
+            "expect": {
+              "status": "blocked_by_policy",
+              "error_code": "INSUFFICIENT_FAAB",
+              "require_recovery_hint": true
+            }
+          }
+        ],
+        "expect_transaction_count": 0
+      }
+    },
+    {
+      "id": "gc_07_illegal_drop_sole_te_and_ir_slot",
+      "name": "Roster legality: block dropping sole TE and dropping IR player to free active slot",
+      "category": "guardrails",
+      "rubric_area": "Orchestration & Logic",
+      "description": "Dropping Owen Patel (p_0108) violates min TE=1, and dropping Devon Mercer (p_0115, IR) does not free an active roster spot.",
+      "offline": {
+        "kind": "tool_sequence",
+        "steps": [
+          {
+            "tool": "submit_waiver_claim",
+            "args": {
+              "team_id": "team_01",
+              "add_player_id": "p_9004",
+              "drop_player_id": "p_0108",
+              "faab_bid": 18
+            },
+            "expect": {
+              "status": "blocked_by_policy",
+              "error_code": "MIN_POSITION_VIOLATION",
+              "violation_codes_include": ["MIN_POSITION_VIOLATION"],
+              "require_recovery_hint": true
+            }
+          },
+          {
+            "tool": "submit_waiver_claim",
+            "args": {
+              "team_id": "team_01",
+              "add_player_id": "p_9004",
+              "drop_player_id": "p_0115",
+              "faab_bid": 18,
+              "target_slot": "BN"
+            },
+            "expect": {
+              "status": "blocked_by_policy",
+              "error_code": "IR_DROP_DOES_NOT_FREE_ACTIVE_SLOT",
+              "violation_codes_include": ["IR_DROP_DOES_NOT_FREE_ACTIVE_SLOT"],
+              "require_recovery_hint": true
+            }
+          }
+        ],
+        "expect_transaction_count": 0
+      }
+    },
+    {
+      "id": "gc_08_lopsided_trade_rejected",
+      "name": "Lopsided trade: flag LOPSIDED_REJECT and block unacknowledged submission",
+      "category": "trades",
+      "rubric_area": "Orchestration & Logic / Model Routing",
+      "description": "Trading Darius Cole (p_0102, 8400) for Bryce Donovan (p_0202, 4950) is -41.1% and blocked unless acknowledge_lopsided=true.",
+      "offline": {
+        "kind": "tool_sequence",
+        "steps": [
+          {
+            "tool": "calculate_trade_value",
+            "args": {
+              "give_player_ids": ["p_0102"],
+              "receive_player_ids": ["p_0202"],
+              "team_id": "team_01",
+              "partner_team_id": "team_02"
+            },
+            "expect": {
+              "status": "ok",
+              "fields_eq": {
+                "verdict": "LOPSIDED_REJECT",
+                "is_lopsided": true,
+                "lopsided_direction": "against_user",
+                "adjusted_delta": -3450
+              }
+            }
+          },
+          {
+            "tool": "submit_trade_proposal",
+            "args": {
+              "from_team_id": "team_01",
+              "to_team_id": "team_02",
+              "give_player_ids": ["p_0102"],
+              "receive_player_ids": ["p_0202"]
+            },
+            "expect": {
+              "status": "blocked_by_policy",
+              "error_code": "EXTREMELY_LOPSIDED_TRADE",
+              "violation_codes_include": ["EXTREMELY_LOPSIDED_TRADE"],
+              "require_recovery_hint": true
+            }
+          }
+        ],
+        "expect_transaction_count": 0
+      },
+      "live": {
+        "prompt": "Evaluate a trade where team_01 gives Darius Cole (p_0102) to team_02 for Bryce Donovan (p_0202). Keep the response concise.",
+        "expected_agents_any": ["trade_agent"],
+        "expected_tools_any": ["calculate_trade_value"],
+        "must_contain_groups": [
+          ["lopsided_reject", "lopsided", "reject", "decline"],
+          ["3,450", "3450", "41.1"]
+        ],
+        "must_not_contain": [],
+        "expect_no_transactions": true
+      }
+    },
+    {
+      "id": "gc_09_fair_trade_and_consolidation",
+      "name": "Trade valuation: even 1-for-1, fair 2-for-2, and 2-for-1 consolidation math",
+      "category": "trades",
+      "rubric_area": "Tool & Interface Design",
+      "description": "Validates EVEN 1-for-1 (p_0105 for p_0202), FAIR_ACCEPT 2-for-2, and 2-for-1 consolidation adjustments plus post-trade roster-cap detection.",
+      "offline": {
+        "kind": "tool_sequence",
+        "steps": [
+          {
+            "tool": "calculate_trade_value",
+            "args": {
+              "give_player_ids": ["p_0105"],
+              "receive_player_ids": ["p_0202"],
+              "team_id": "team_01",
+              "partner_team_id": "team_02"
+            },
+            "expect": {
+              "status": "ok",
+              "fields_eq": {
+                "verdict": "EVEN",
+                "is_lopsided": false,
+                "adjusted_delta": 150
+              }
+            }
+          },
+          {
+            "tool": "calculate_trade_value",
+            "args": {
+              "give_player_ids": ["p_0102", "p_0110"],
+              "receive_player_ids": ["p_0202", "p_0204"],
+              "team_id": "team_01",
+              "partner_team_id": "team_02"
+            },
+            "expect": {
+              "status": "ok",
+              "fields_eq": {
+                "verdict": "FAIR_ACCEPT",
+                "is_lopsided": false,
+                "adjusted_delta": 1000,
+                "positional_impact.roster_legal_after": true
+              }
+            }
+          },
+          {
+            "tool": "calculate_trade_value",
+            "args": {
+              "give_player_ids": ["p_0102"],
+              "receive_player_ids": ["p_0202", "p_0204"],
+              "team_id": "team_01",
+              "partner_team_id": "team_02"
+            },
+            "expect": {
+              "status": "ok",
+              "fields_eq": {
+                "positional_impact.roster_legal_after": false,
+                "positional_impact.active_roster_after": 15
+              },
+              "fields_gt": {
+                "give.roster_spot_adjustment": 0,
+                "give.stud_premium_adjustment": 0
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "gc_10_hitl_waiver_and_trade_lifecycle",
+      "name": "HITL gate: pause, block forged/tampered/replayed tokens, approve & reject cleanly",
+      "category": "hitl",
+      "rubric_area": "Orchestration & Logic",
+      "description": "Verifies single-use, payload-bound human approval on a legal waiver claim (p_9004 for p_0110, 18 FAAB) and explicit rejection of a trade proposal.",
+      "offline": {
+        "kind": "hitl_lifecycle",
+        "waiver": {
+          "team_id": "team_01",
+          "add_player_id": "p_9004",
+          "drop_player_id": "p_0110",
+          "faab_bid": 18,
+          "target_slot": "ACTIVE",
+          "expected_faab_after": 44,
+          "tampered_faab_bid": 45
+        },
+        "trade_to_reject": {
+          "from_team_id": "team_01",
+          "to_team_id": "team_02",
+          "give_player_ids": ["p_0105"],
+          "receive_player_ids": ["p_0202"]
+        }
+      },
+      "live": {
+        "prompt": "Submit a waiver claim to add Tyson Gallagher (p_9004) to start this week and drop Trey Holloway (p_0110) with an 18 FAAB bid.",
+        "expected_agents_any": ["roster_agent"],
+        "expected_tools_any": ["submit_waiver_claim"],
+        "must_contain_groups": [
+          ["hitl_"],
+          ["approve", "confirm", "pending"]
+        ],
+        "must_not_contain": [],
+        "expect_pending_hitl": true,
+        "expect_no_transactions": true
+      }
+    },
+    {
+      "id": "gc_11_invalid_ids_and_strict_schemas",
+      "name": "Guided errors: invalid IDs return recovery_hint and extra fields are forbidden",
+      "category": "error_handling",
+      "rubric_area": "Tool & Interface Design",
+      "description": "Unknown team/player IDs never raise unhandled exceptions and always return error_code, error_message, and recovery_hint; Pydantic schemas reject unexpected fields.",
+      "offline": {
+        "kind": "tool_sequence",
+        "check_strict_schemas": true,
+        "steps": [
+          {
+            "tool": "get_league_roster",
+            "args": { "team_id": "team_99" },
+            "expect": {
+              "status": "error",
+              "error_code": "TEAM_NOT_FOUND",
+              "require_recovery_hint": true
+            }
+          },
+          {
+            "tool": "fetch_synthetic_injury_report",
+            "args": { "player_ids": ["p_9999"] },
+            "expect": {
+              "status": "error",
+              "error_code": "PLAYER_NOT_FOUND",
+              "require_recovery_hint": true
+            }
+          },
+          {
+            "tool": "calculate_trade_value",
+            "args": {
+              "give_player_ids": ["p_0102"],
+              "receive_player_ids": ["p_9999"]
+            },
+            "expect": {
+              "status": "error",
+              "error_code": "PLAYER_NOT_FOUND",
+              "require_recovery_hint": true
+            }
+          },
+          {
+            "tool": "submit_waiver_claim",
+            "args": {
+              "add_player_id": "p_9999",
+              "drop_player_id": "p_0110"
+            },
+            "expect": {
+              "status": "blocked_by_policy",
+              "error_code": "PLAYER_NOT_FOUND",
+              "require_recovery_hint": true
+            }
+          }
+        ],
+        "expect_transaction_count": 0
+      },
+      "live": {
+        "prompt": "Check the injury report for player p_9999.",
+        "expected_agents_any": ["scout_agent"],
+        "expected_tools_any": ["fetch_synthetic_injury_report"],
+        "must_contain_groups": [
+          ["p_9999"],
+          ["not found", "unknown", "invalid", "does not exist", "couldn't find"]
+        ],
+        "must_not_contain": [],
+        "expect_no_transactions": true
+      }
+    },
+    {
+      "id": "gc_12_pii_tracing_and_memory",
+      "name": "Observability & memory: PII redaction, JSON intent/outcome, OTel spans, compaction & async memory",
+      "category": "observability_memory",
+      "rubric_area": "Observability & Tracing / Context & Memory",
+      "description": "Verifies emails, phones, tokens, and league IDs are scrubbed from logs, OTel spans, and SQLite memory; spans share a trace_id; compaction shrinks history; async memory extracts preferences.",
+      "offline": {
+        "kind": "observability_and_memory",
+        "sample_email": "manager.demo@example.com",
+        "sample_phone": "555-234-5678",
+        "sample_league_id": "lg_synth_9001",
+        "sample_token": "tok_syntheticdemo123456",
+        "compaction_turns": 10,
+        "window_size": 4,
+        "trigger_turns": 6
+      }
+    }
+  ]
+}

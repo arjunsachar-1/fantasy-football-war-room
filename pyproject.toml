@@ -1,0 +1,51 @@
+[build-system]
+requires = ["hatchling>=1.25.0"]
+build-backend = "hatchling.build"
+
+[project]
+name = "fantasy-football-war-room"
+version = "0.1.0"
+description = "Multi-agent Fantasy Football Waiver Wire & Trade War Room built with ADK-Python (google-adk)."
+readme = "README.md"
+requires-python = ">=3.11"
+license = { text = "MIT" }
+dependencies = [
+    "google-adk>=2.0.0,<3.0.0",
+    "google-genai>=1.0.0",
+    "google-cloud-secret-manager>=2.20.0",
+    "pydantic>=2.7.0",
+    "python-dotenv>=1.0.0",
+    "httpx>=0.27.0",
+    "opentelemetry-api>=1.25.0",
+    "opentelemetry-sdk>=1.25.0",
+    "aiosqlite>=0.20.0",
+]
+
+[project.optional-dependencies]
+otlp = [
+    "opentelemetry-exporter-otlp-proto-http>=1.25.0",
+]
+dev = [
+    "pytest>=8.0.0",
+    "pytest-asyncio>=0.23.0",
+    "ruff>=0.6.0",
+]
+
+[project.scripts]
+war-room = "agent.agent:main"
+
+[tool.hatch.build.targets.wheel]
+packages = ["agent", "infra"]
+
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
+testpaths = ["evals", "tests"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py311"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP"]
+ignore = ["E501"]
