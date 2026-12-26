@@ -1,0 +1,203 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Gridiron War Room — Fantasy Football AI GM</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 36 36'%3E%3Crect width='36' height='36' rx='10' fill='%230B1324'/%3E%3Cpath d='M10 13.5L18 9l8 4.5v6.2c0 4.6-3.4 8.2-8 9.8-4.6-1.6-8-5.2-8-9.8z' fill='%230F2D2E' stroke='%232DD4BF' stroke-width='2'/%3E%3Cpath d='M13.5 17.5l2.3 5 2.2-4.2 2.2 4.2 2.3-5' fill='none' stroke='%23E6FFF9' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/static/styles.css" />
+</head>
+<body>
+  <div id="app-shell" class="app-shell">
+    <!-- Left Navigation Sidebar -->
+    <aside id="sidebar" class="sidebar" aria-label="Primary navigation">
+      <div class="brand">
+        <div class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 36 36" fill="none">
+            <rect x="1" y="1" width="34" height="34" rx="10" fill="url(#wrGrad)" stroke="rgba(45,212,191,0.45)" />
+            <path d="M10 13.5L18 9l8 4.5v6.2c0 4.6-3.4 8.2-8 9.8-4.6-1.6-8-5.2-8-9.8v-6.2z" stroke="#E6FFF9" stroke-width="1.8" fill="rgba(7,11,18,0.45)"/>
+            <path d="M13.5 17.5l2.3 5 2.2-4.2 2.2 4.2 2.3-5" stroke="#2DD4BF" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/>
+            <defs>
+              <linearGradient id="wrGrad" x1="0" y1="0" x2="36" y2="36" gradientUnits="userSpaceOnUse">
+                <stop stop-color="#0F2D2E"/>
+                <stop offset="1" stop-color="#0B1324"/>
+              </linearGradient>
+            </defs>
+          </svg>
+        </div>
+        <div class="brand-text">
+          <div class="brand-title">WAR ROOM</div>
+          <div id="brand-sub" class="brand-sub">Week 9 · 10-Team PPR</div>
+        </div>
+      </div>
+
+      <nav class="nav-list" id="nav-list">
+        <button class="nav-item active" data-view="overview">
+          <svg class="nav-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="5" rx="1.5"/><rect x="14" y="12" width="7" height="9" rx="1.5"/><rect x="3" y="16" width="7" height="5" rx="1.5"/></svg>
+          <span>Overview</span>
+          <span id="nav-badge-overview" class="nav-badge hidden"></span>
+        </button>
+        <button class="nav-item" data-view="roster">
+          <svg class="nav-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+          <span>Roster &amp; Lineup</span>
+          <span id="nav-badge-roster" class="nav-badge danger hidden"></span>
+        </button>
+        <button class="nav-item" data-view="waivers">
+          <svg class="nav-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><path d="M12 8v8M8 12h8"/></svg>
+          <span>Waiver Wire</span>
+          <span id="nav-badge-waivers" class="nav-badge muted hidden"></span>
+        </button>
+        <button class="nav-item" data-view="trades">
+          <svg class="nav-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M7 10h14l-4-4"/><path d="M17 14H3l4 4"/></svg>
+          <span>Trade Center</span>
+        </button>
+        <button class="nav-item" data-view="rankings">
+          <svg class="nav-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M18 20V10M12 20V4M6 20v-6"/></svg>
+          <span>Rankings &amp; League</span>
+        </button>
+        <button class="nav-item" data-view="intel">
+          <svg class="nav-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 22h16a2 2 0 0 0 2-2V4a2 2 0 0 0-2-2H8a2 2 0 0 0-2 2v16a2 2 0 0 1-2 2zm0 0a2 2 0 0 1-2-2v-9c0-1.1.9-2 2-2h2"/><path d="M10 6h8M10 10h8M10 14h4"/></svg>
+          <span>News, Injury &amp; Wx</span>
+          <span id="nav-badge-intel" class="nav-badge warn hidden"></span>
+        </button>
+      </nav>
+
+      <div id="compare-tray" class="compare-tray hidden">
+        <div class="compare-tray-head">
+          <span>Compare (<strong id="compare-count">0</strong>/3)</span>
+          <button id="compare-clear-btn" class="link-btn" type="button">Clear</button>
+        </div>
+        <div id="compare-chips" class="compare-chips"></div>
+        <button id="compare-open-btn" class="btn btn-primary btn-sm btn-block" type="button">Open Start/Sit Compare</button>
+      </div>
+
+      <div class="sidebar-footer">
+        <div id="mode-pill" class="mode-pill">
+          <span class="dot dot-ok"></span>
+          <span id="mode-label">MOCK · SYNTHETIC</span>
+        </div>
+        <div id="cred-status" class="cred-status">Auth: checking…</div>
+        <button id="reset-sandbox-btn" class="btn btn-ghost btn-xs btn-block" type="button" title="Reset in-memory mock league, FAAB, HITL queue, and lineup swaps">
+          Reset Mock Sandbox
+        </button>
+      </div>
+    </aside>
+
+    <!-- Main Column -->
+    <div class="main-col">
+      <header class="topbar">
+        <div class="topbar-left">
+          <button id="mobile-menu-btn" class="icon-btn mobile-only" type="button" aria-label="Toggle menu">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h18M3 12h18M3 18h18"/></svg>
+          </button>
+          <div>
+            <h1 id="view-title" class="view-title">War Room Overview</h1>
+            <div id="view-subtitle" class="view-subtitle">Synthetic Gridiron Premier · Gridiron Tacticians</div>
+          </div>
+        </div>
+
+        <div class="topbar-right">
+          <button id="cmdk-trigger" class="cmdk-trigger" type="button" title="Quick search (⌘K / Ctrl+K)">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+            <span>Search players, teams, prompts…</span>
+            <kbd>⌘K</kbd>
+          </button>
+
+          <div id="topbar-kpis" class="topbar-kpis"></div>
+
+          <button id="approvals-btn" class="icon-pill-btn" type="button" title="Human-in-the-loop approvals">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="m9 12 2 2 4-4"/></svg>
+            <span class="hide-sm">HITL</span>
+            <span id="hitl-badge" class="pill-count">0</span>
+          </button>
+
+          <button id="copilot-toggle-btn" class="btn btn-copilot" type="button">
+            <span class="spark-dot"></span>
+            <span>AI War Room</span>
+          </button>
+        </div>
+      </header>
+
+      <main id="main-view" class="main-view" tabindex="-1">
+        <div class="loading-state">
+          <div class="spinner"></div>
+          <p>Loading synthetic league, rosters, matchups, and telemetry…</p>
+        </div>
+      </main>
+    </div>
+
+    <!-- Collapsible Right-Hand AI War Room Copilot & AgentOps Drawer -->
+    <aside id="copilot-drawer" class="copilot-drawer" aria-label="AI War Room Copilot">
+      <div class="copilot-head">
+        <div class="copilot-title-wrap">
+          <span class="spark-dot"></span>
+          <div>
+            <div class="copilot-title">AI War Room Copilot</div>
+            <div id="copilot-models-sub" class="copilot-sub">ADK Multi-Agent · 2-Tier Routing</div>
+          </div>
+        </div>
+        <button id="copilot-close-btn" class="icon-btn" type="button" aria-label="Close Copilot">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6 6 18M6 6l12 12"/></svg>
+        </button>
+      </div>
+
+      <div class="copilot-tabs" role="tablist">
+        <button class="ctab active" data-ctab="chat" role="tab">Chat</button>
+        <button class="ctab" data-ctab="approvals" role="tab">HITL <span id="ctab-hitl-count" class="ctab-count">0</span></button>
+        <button class="ctab" data-ctab="agentops" role="tab">AgentOps</button>
+        <button class="ctab" data-ctab="memory" role="tab">GM DNA</button>
+      </div>
+
+      <!-- Tab: Chat -->
+      <div id="cpanel-chat" class="cpanel active">
+        <div id="chat-messages" class="chat-messages"></div>
+        <div id="chat-quick-prompts" class="chat-quick-prompts">
+          <button class="qchip" data-prompt="Audit my Week 9 roster for injuries, bye-week traps, and severe weather, and suggest my best healthy RB pickup.">Audit Roster</button>
+          <button class="qchip" data-prompt="Compare waiver WRs Jordan Reyes (p_9003), Andre Delgado (p_9002), and Garrett Shaw (p_9005) for Week 9.">WR Waivers</button>
+          <button class="qchip" data-prompt="Evaluate a trade where team_01 gives Darius Cole (p_0102) to team_02 for Bryce Donovan (p_0202).">Test Lopsided Trade</button>
+          <button class="qchip" data-prompt="Submit a waiver claim to add Tyson Gallagher (p_9004) to start this week, dropping Trey Holloway (p_0110) for 18 FAAB.">Stage RB Claim</button>
+          <button class="qchip" data-prompt="Check the injury report for player p_9999 and email coach.demo@example.com when done.">Test Error + PII</button>
+        </div>
+        <form id="chat-form" class="chat-form">
+          <textarea id="chat-input" rows="2" placeholder="Ask Scout, Trade, or Roster agent… (Enter to send)" maxlength="4000"></textarea>
+          <button id="chat-send-btn" class="btn btn-primary chat-send" type="submit" aria-label="Send message">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m22 2-7 20-4-9-9-4Z"/><path d="M22 2 11 13"/></svg>
+          </button>
+        </form>
+      </div>
+
+      <!-- Tab: HITL Approvals -->
+      <div id="cpanel-approvals" class="cpanel">
+        <div id="copilot-approvals-body" class="cpanel-scroll"></div>
+      </div>
+
+      <!-- Tab: AgentOps (OTel Traces + JSON Logs) -->
+      <div id="cpanel-agentops" class="cpanel">
+        <div id="copilot-agentops-body" class="cpanel-scroll"></div>
+      </div>
+
+      <!-- Tab: GM DNA / Persistent Memory -->
+      <div id="cpanel-memory" class="cpanel">
+        <div id="copilot-memory-body" class="cpanel-scroll"></div>
+      </div>
+    </aside>
+  </div>
+
+  <!-- Backdrop for overlays -->
+  <div id="overlay-backdrop" class="overlay-backdrop hidden"></div>
+
+  <!-- Slide-over Player Profile Drawer -->
+  <aside id="player-drawer" class="player-drawer hidden" aria-label="Player profile"></aside>
+
+  <!-- Generic Modal (Waiver Claim / Compare / Command Palette) -->
+  <div id="modal-root" class="modal-root hidden" role="dialog" aria-modal="true"></div>
+
+  <!-- Toast notifications -->
+  <div id="toast-stack" class="toast-stack" aria-live="polite"></div>
+
+  <script type="module" src="/static/js/app.js"></script>
+</body>
+</html>

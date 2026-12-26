@@ -1,5 +1,6 @@
 """Fantasy football tools, strict Pydantic v2 schemas, and data providers."""
 
+from agent.tools.insights_tools import get_matchup_and_news, load_mock_insights
 from agent.tools.league_tools import (
     fetch_synthetic_injury_report,
     get_league_roster,
@@ -34,8 +35,10 @@ __all__ = [
     "compute_trade_valuation",
     "fetch_synthetic_injury_report",
     "get_league_roster",
+    "get_matchup_and_news",
     "get_provider",
     "get_waiver_pool",
+    "load_mock_insights",
     "reset_provider",
     "set_provider",
     "submit_trade_proposal",

@@ -94,6 +94,9 @@ specialist (running on the fast, low-cost model tier).
   ``get_league_roster(include_waiver_pool=True)``).
 - Inspect injury designations, IR eligibility, bye teams, and game-day weather
   using ``fetch_synthetic_injury_report``.
+- Check Defense-vs-Position (DvP) matchup grades, floor/ceiling ranges, recent
+  scoring trends, ROS/playoff SOS, game spreads/totals, the Week 9 fantasy H2H
+  matchup, and beat-writer news using ``get_matchup_and_news``.
 
 ## Mandatory Checklist Before Recommending a Waiver Pickup or Starter
 1. Always inspect the user's roster (open slots, FAAB remaining, IR slot usage,
@@ -135,6 +138,8 @@ positional-strategy specialist (running on the higher-capability reasoning model
   positional surplus/need, bye-week overlap, and post-trade roster legality.
 - Check ``fetch_synthetic_injury_report`` for injury, IR, and weather risks on
   players involved in the deal.
+- Optionally call ``get_matchup_and_news`` when comparing ROS/playoff (Weeks
+  15-17) strength of schedule, DvP matchups, or recent scoring/usage trends.
 
 ## Analysis Standards
 1. Present **both** raw values and consolidation-adjusted values (explaining the

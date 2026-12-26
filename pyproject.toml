@@ -19,6 +19,8 @@ dependencies = [
     "opentelemetry-api>=1.25.0",
     "opentelemetry-sdk>=1.25.0",
     "aiosqlite>=0.20.0",
+    "fastapi>=0.115.0",
+    "uvicorn>=0.30.0",
 ]
 
 [project.optional-dependencies]
@@ -33,9 +35,10 @@ dev = [
 
 [project.scripts]
 war-room = "agent.agent:main"
+war-room-ui = "web.server:main"
 
 [tool.hatch.build.targets.wheel]
-packages = ["agent", "infra"]
+packages = ["agent", "infra", "web"]
 
 [tool.pytest.ini_options]
 asyncio_mode = "auto"

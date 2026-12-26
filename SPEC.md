@@ -32,6 +32,7 @@
 │   │   ├── schemas.py           # Strict Pydantic v2 input/output schemas (extra="forbid")
 │   │   ├── providers.py         # Data provider interface: MockProvider (default) + SleeperProvider (read-only)
 │   │   ├── league_tools.py      # get_league_roster, get_waiver_pool, fetch_synthetic_injury_report, submit_waiver_claim
+│   │   ├── insights_tools.py    # get_matchup_and_news (DvP, floor/ceiling, SOS, slate, news wire)
 │   │   └── trade_tools.py       # calculate_trade_value, submit_trade_proposal
 │   ├── memory/
 │   │   ├── session_store.py     # Persistent SQLite session/preference/note store (PII-redacted)
@@ -47,11 +48,13 @@
 ├── data/
 │   ├── mock_league.json         # Synthetic 10-team PPR league (135 rostered players)
 │   ├── mock_injuries.json       # Synthetic Week 9 injury designations, bye teams & weather risks
-│   └── mock_waiver_pool.json    # 16 waiver players + DynastyProcess-style 1QB/2QB trade values
+│   ├── mock_waiver_pool.json    # 16 waiver players + DynastyProcess-style 1QB/2QB trade values
+│   └── mock_insights.json       # 16 franchise identities, DvP, Wks 1-8 logs, SOS, H2H, news wire
 ├── evals/
 │   ├── golden_dataset.json      # 12 golden regression cases (offline + optional live-LLM checks)
 │   └── run_evals.py             # Automated regression harness (offline, live, both)
-├── tests/                       # Focused pytest unit & wiring tests
+├── tests/                       # Focused pytest unit, wiring, and FastAPI UI tests
+├── web/                         # FastAPI dashboard (server.py) + static HTML/CSS/JS SPA & avatars
 └── infra/
     ├── main.tf                  # Terraform: APIs, service account, Secret Manager, IAM, optional Cloud Run v2
     ├── variables.tf             # Validated input variables (no default project_id)
@@ -90,6 +93,7 @@ Tools:
 4. `calculate_trade_value(give_player_ids, receive_player_ids, team_id, partner_team_id, trade_format)`
 5. `submit_waiver_claim(add_player_id, drop_player_id, team_id, faab_bid, target_slot, reason, approval_token)` — HITL-gated
 6. `submit_trade_proposal(to_team_id, give_player_ids, receive_player_ids, from_team_id, message, acknowledge_lopsided, approval_token)` — HITL-gated
+7. `get_matchup_and_news(player_ids, news_tag, include_slate, include_news, include_fantasy_matchup, news_limit)` — read-only
 
 ## 5. Verification & Build Sequence
 1. Repo config (`pyproject.toml`, `.env.example`, `.gitignore`) and synthetic `data/mock_*.json`.

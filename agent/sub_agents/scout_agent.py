@@ -8,6 +8,7 @@ from dotenv import load_dotenv
 from google.adk.agents import LlmAgent
 
 from agent.prompts import SCOUT_AGENT_INSTRUCTION
+from agent.tools.insights_tools import get_matchup_and_news
 from agent.tools.league_tools import (
     fetch_synthetic_injury_report,
     get_league_roster,
@@ -30,6 +31,7 @@ scout_agent = LlmAgent(
         get_league_roster,
         get_waiver_pool,
         fetch_synthetic_injury_report,
+        get_matchup_and_news,
     ],
     output_key="last_scout_report",
 )

@@ -18,7 +18,7 @@ A multi-agent fantasy football GM assistant built with **ADK-Python (`google-adk
 
 ```mermaid
 flowchart TD
-    U["Manager (CLI / ADK Web)"] --> R["WarRoomRunner / ADK App"]
+    U["Manager (War Room UI / CLI / ADK Web)"] --> R["FastAPI (web/server.py) · WarRoomRunner / ADK App"]
     R --> P["ADK Plugins: TracingPlugin · RosterPolicyPlugin · MemoryConsolidationPlugin"]
     P --> C["war_room_coordinator (fast tier)"]
 
@@ -26,8 +26,8 @@ flowchart TD
     C --> T["trade_agent (reasoning tier, read-only)"]
     C --> M["roster_agent (fast tier, HITL-gated)"]
 
-    S --> LT["get_league_roster · get_waiver_pool · fetch_synthetic_injury_report"]
-    T --> TT["calculate_trade_value · get_league_roster · fetch_synthetic_injury_report"]
+    S --> LT["get_league_roster · get_waiver_pool · fetch_synthetic_injury_report · get_matchup_and_news"]
+    T --> TT["calculate_trade_value · get_league_roster · fetch_synthetic_injury_report · get_matchup_and_news"]
     M --> MT["submit_waiver_claim · submit_trade_proposal"]
 
     MT --> POL["Roster-Legality Policy Checks"]
@@ -115,6 +115,23 @@ python -c 'from infra.secrets import load_runtime_config; c = load_runtime_confi
 
 ### 3. Run the agent
 
+**Custom War Room Web Dashboard** (recommended — full GM UI + AI Copilot, zero Node build step):
+
+```bash
+war-room-ui
+# or: python -m web.server --port 8088
+```
+
+Open http://127.0.0.1:8088. Includes:
+- **Overview:** KPI strip, live GM Action Briefing, Week 9 H2H matchup faceoff with win-probability bar, HITL approval queue, top clean waiver targets, and priority news.
+- **Roster & Lineup:** 10-team switcher, **Projected / Safe Floor / High Ceiling** lineup optimizer, click-to-swap slots, floor–ceiling bars, Weeks 1–8 sparklines, and a **Weeks 9–17 Bye & Playoff SOS Heatmap**.
+- **Waiver Wire & FAAB Lab:** League FAAB budget pacer, trap badges (`IR TRAP`, `BYE STASH`, `OUT · NO IR`, `SEVERE WX`), watchlist, and a claim modal with live roster-legality pre-checks.
+- **Trade Center & Finder:** Auto-suggested rival trades (surplus-vs-need) and an interactive 1QB/2QB Trade Builder with a live fairness gauge and 2-for-1 consolidation math.
+- **Rankings & League:** Tiered player rankings, 30-day risers/fallers, up-to-3-player **Start/Sit Compare**, standings, power rankings, and a 10-team positional-strength matrix.
+- **News, Injury & Weather:** Week 9 slate & weather cards, filterable synthetic news wire, and IR-eligibility tracker.
+- **AI War Room Copilot Drawer:** SSE-streamed multi-agent chat with live step pills, inline **HITL Approve/Reject** cards, **AgentOps** inspector (OpenTelemetry trace waterfalls + PII-redacted JSON `intent`/`outcome` logs), **GM DNA** persistent preferences, and `⌘K` quick search.
+- **Hybrid Player Images:** 12 synthetic AI-generated studio portraits in `web/static/avatars/` for featured stars, paired with deterministic SVG jersey/crest avatars for all remaining players (plus optional Sleeper CDN fallback in `DATA_MODE=sleeper`).
+
 **Interactive CLI** (supports `pending`, `approve <action_id>`, `reject <action_id>`, `prefs`, `exit`):
 
 ```bash
@@ -150,7 +167,7 @@ The offline suite requires **no API key or network access** and runs in CI on ev
 
 ```bash
 # Lint
-ruff check agent infra evals tests
+ruff check agent infra web evals tests
 
 # Unit tests
 pytest -v
@@ -238,10 +255,11 @@ SLEEPER_LEAGUE_ID=your_public_league_id
 │   ├── memory/          # session_store.py, compaction.py, async_memory.py
 │   ├── guardrails/      # policy_plugin.py, hitl.py
 │   └── observability/   # logger.py, tracing.py, pii_redactor.py
-├── data/                # mock_league.json, mock_injuries.json, mock_waiver_pool.json
+├── data/                # mock_league.json, mock_injuries.json, mock_waiver_pool.json, mock_insights.json
 ├── evals/               # golden_dataset.json, run_evals.py
 ├── infra/               # main.tf, variables.tf, outputs.tf, secrets.py
-└── tests/               # pytest unit & wiring tests
+├── tests/               # pytest unit, wiring, and FastAPI UI tests
+└── web/                 # FastAPI server (server.py) + modular HTML/CSS/JS SPA & avatars
 ```
 
 ## License
